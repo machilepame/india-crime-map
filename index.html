@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>India Crime Map 2023 project</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background: #1a1a2e; }
+#map { height: 100vh; width: 100vw; }
+.info {
+padding: 12px 16px;
+background: rgba(255,255,255,0.95);
+box-shadow: 0 2px 20px rgba(0,0,0,0.25);
+border-radius: 8px;
+min-width: 200px;
+border-left: 4px solid #800026;
+        }
+.info h4 {
+margin: 0 0 8px;
+color: #1a1a2e;
+font-size: 15px;
+font-weight: 700;
+border-bottom: 1px solid #eee;
+padding-bottom: 6px;
+        }
+.info p { margin: 4px 0; font-size: 13px; color: #333; }
+.info .label { color: #777; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+.info .value { font-weight: 600; color: #1a1a2e; }
+.info .total { font-size: 15px; color: #800026; }
+.info .hint { color: #aaa; font-size: 12px; font-style: italic; }
+.no-data { color: #aaa; font-style: italic; font-size: 13px; }
+.legend {
+background: rgba(255,255,255,0.95);
+box-shadow: 0 2px 20px rgba(0,0,0,0.25);
+border-radius: 8px;
+padding: 12px 16px;
+        }
+.legend h4 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #1a1a2e; }
+.legend-item { display: flex; align-items: center; margin: 4px 0; font-size: 12px; color: #333; }
+.legend-color { width: 18px; height: 14px; border-radius: 2px; margin-right: 8px; flex-shrink: 0; }
+#title-bar {
+position: absolute;
+top: 12px;
+left: 50%;
+transform: translateX(-50%);
+z-index: 1000;
+background: rgba(26,26,46,0.9);
+color: white;
+padding: 8px 20px;
+border-radius: 20px;
+font-size: 14px;
+font-weight: 600;
+letter-spacing: 0.5px;
+pointer-events: none;
+white-space: nowrap;
+        }
+</style>
+</head>
+<body>
+<div id="title-bar">🗺️ India IPC Crime Statistics 2023 — Hover over a state</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // ─── Crime data embedded directly (no CSV fetch needed) ───────────────────
+    const CRIME_DATA = [
+        {"State":"Andhra Pradesh","Murder":922,"Kidnapping":746,"Rape":438,"Theft":12443,"Total_Crimes":153867},
+        {"State":"Arunachal Pradesh","Murder":57,"Kidnapping":64,"Rape":71,"Theft":842,"Total_Crimes":2505},
+        {"State":"Assam","Murder":1025,"Kidnapping":3563,"Rape":989,"Theft":9760,"Total_Crimes":49884},
+        {"State":"Bihar","Murder":2862,"Kidnapping":14371,"Rape":902,"Theft":47737,"Total_Crimes":231627},
+        {"State":"Chhattisgarh","Murder":958,"Kidnapping":2991,"Rape":1171,"Theft":7484,"Total_Crimes":67961},
+        {"State":"Goa","Murder":26,"Kidnapping":77,"Rape":97,"Theft":461,"Total_Crimes":2094},
+        {"State":"Gujarat","Murder":968,"Kidnapping":1792,"Rape":634,"Theft":21254,"Total_Crimes":170657},
+        {"State":"Haryana","Murder":1042,"Kidnapping":4149,"Rape":1772,"Theft":29191,"Total_Crimes":129294},
+        {"State":"Himachal Pradesh","Murder":93,"Kidnapping":439,"Rape":344,"Theft":655,"Total_Crimes":13505},
+        {"State":"Jharkhand","Murder":1463,"Kidnapping":1664,"Rape":1221,"Theft":10965,"Total_Crimes":50187},
+        {"State":"Karnataka","Murder":1322,"Kidnapping":3744,"Rape":656,"Theft":24966,"Total_Crimes":148648},
+        {"State":"Kerala","Murder":352,"Kidnapping":306,"Rape":843,"Theft":4686,"Total_Crimes":258538},
+        {"State":"Madhya Pradesh","Murder":1832,"Kidnapping":11768,"Rape":2979,"Theft":35657,"Total_Crimes":297689},
+        {"State":"Maharashtra","Murder":2208,"Kidnapping":13106,"Rape":2930,"Theft":89259,"Total_Crimes":385623},
+        {"State":"Manipur","Murder":151,"Kidnapping":89,"Rape":27,"Theft":2394,"Total_Crimes":19192},
+        {"State":"Meghalaya","Murder":62,"Kidnapping":94,"Rape":66,"Theft":932,"Total_Crimes":2730},
+        {"State":"Mizoram","Murder":24,"Kidnapping":5,"Rape":36,"Theft":1167,"Total_Crimes":3281},
+        {"State":"Nagaland","Murder":19,"Kidnapping":37,"Rape":10,"Theft":430,"Total_Crimes":1050},
+        {"State":"Odisha","Murder":1362,"Kidnapping":6125,"Rape":1195,"Theft":16851,"Total_Crimes":170022},
+        {"State":"Punjab","Murder":681,"Kidnapping":1574,"Rape":457,"Theft":7559,"Total_Crimes":44872},
+        {"State":"Rajasthan","Murder":1804,"Kidnapping":9882,"Rape":5078,"Theft":41416,"Total_Crimes":234985},
+        {"State":"Sikkim","Murder":12,"Kidnapping":36,"Rape":9,"Theft":46,"Total_Crimes":511},
+        {"State":"Tamil Nadu","Murder":1681,"Kidnapping":496,"Rape":365,"Theft":17788,"Total_Crimes":203804},
+        {"State":"Telangana","Murder":954,"Kidnapping":3174,"Rape":817,"Theft":16191,"Total_Crimes":156737},
+        {"State":"Tripura","Murder":101,"Kidnapping":132,"Rape":57,"Theft":279,"Total_Crimes":3814},
+        {"State":"Uttar Pradesh","Murder":3206,"Kidnapping":16663,"Rape":3516,"Theft":43897,"Total_Crimes":428794},
+        {"State":"Uttarakhand","Murder":183,"Kidnapping":1264,"Rape":421,"Theft":3001,"Total_Crimes":17094},
+        {"State":"West Bengal","Murder":1686,"Kidnapping":8233,"Rape":1110,"Theft":9328,"Total_Crimes":156237},
+        {"State":"Andaman and Nicobar","Murder":8,"Kidnapping":22,"Rape":14,"Theft":65,"Total_Crimes":587},
+        {"State":"Chandigarh","Murder":17,"Kidnapping":161,"Rape":102,"Theft":1412,"Total_Crimes":3285},
+        {"State":"Dadra and Nagar Haveli and Daman and Diu","Murder":20,"Kidnapping":49,"Rape":6,"Theft":129,"Total_Crimes":761},
+        {"State":"NCT of Delhi","Murder":506,"Kidnapping":5715,"Rape":1094,"Theft":228537,"Total_Crimes":324257},
+        {"State":"Jammu and Kashmir","Murder":84,"Kidnapping":1004,"Rape":231,"Theft":2361,"Total_Crimes":25127},
+        {"State":"Ladakh","Murder":2,"Kidnapping":5,"Rape":2,"Theft":15,"Total_Crimes":459}
+    ];
+
+    // ─── Manual mapping: GeoJSON STNAME → CSV State name ──────────────────────
+    // Only needed for names that don't match after normalization
+    const MANUAL_MAP = {
+        "DELHI":                    "NCT of Delhi",
+        "DADRA & NAGAR HAVELI":     "Dadra and Nagar Haveli and Daman and Diu",
+        "DAMAN & DIU":              "Dadra and Nagar Haveli and Daman and Diu",
+        "ANDAMAN & NICOBAR":        "Andaman and Nicobar",
+        "JAMMU & KASHMIR":          "Jammu and Kashmir",
+    };
+
+    // Build a lookup map from CSV State name → row object
+    const crimeMap = {};
+    CRIME_DATA.forEach(row => { crimeMap[row.State] = row; });
+
+    function normalize(str) {
+        if (!str) return "";
+        return str.toLowerCase().replace(/&/g, 'and').replace(/[^a-z]/g, '');
+    }
+
+    function lookupState(geoName) {
+        // 1. Try manual map first (handles tricky cases)
+        if (MANUAL_MAP[geoName]) return crimeMap[MANUAL_MAP[geoName]];
+        // 2. Try direct match
+        if (crimeMap[geoName]) return crimeMap[geoName];
+        // 3. Try title-case version
+        const titled = geoName.charAt(0) + geoName.slice(1).toLowerCase();
+        if (crimeMap[titled]) return crimeMap[titled];
+        // 4. Normalized fuzzy match
+        const nGeo = normalize(geoName);
+        return CRIME_DATA.find(row => normalize(row.State) === nGeo) || null;
+    }
+
+    // ─── Map setup ─────────────────────────────────────────────────────────────
+    const map = L.map('map', { zoomControl: true }).setView([22.5937, 78.9629], 5);
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO | Data: NCRB 2023',
+        subdomains: 'abcd',
+        maxZoom: 10
+    }).addTo(map);
+
+    // ─── Info hover box ────────────────────────────────────────────────────────
+    const info = L.control({ position: 'topright' });
+    info.onAdd = function () {
+        this._div = L.DomUtil.create('div', 'info');
+        this.update();
+        return this._div;
+    };
+    info.update = function (props) {
+        if (props && props.Total_Crimes !== undefined) {
+            this._div.innerHTML = `
+                <h4>${props.displayName}</h4>
+                <p><span class="label">Total IPC Crimes</span></p>
+                <p><span class="value total">${props.Total_Crimes.toLocaleString('en-IN')}</span></p>
+                <hr style="border:none;border-top:1px solid #eee;margin:6px 0">
+                <p><span class="label">Murder &nbsp;</span><span class="value">${props.Murder.toLocaleString('en-IN')}</span></p>
+                <p><span class="label">Kidnapping &nbsp;</span><span class="value">${props.Kidnapping.toLocaleString('en-IN')}</span></p>
+                <p><span class="label">Rape &nbsp;</span><span class="value">${props.Rape.toLocaleString('en-IN')}</span></p>
+                <p><span class="label">Theft &nbsp;</span><span class="value">${props.Theft.toLocaleString('en-IN')}</span></p>
+            `;
+        } else if (props) {
+            this._div.innerHTML = `<h4>${props.displayName}</h4><p class="no-data">No data available</p>`;
+        } else {
+            this._div.innerHTML = `<h4>2023 IPC Crimes</h4><p class="hint">Hover over a state</p>`;
+        }
+    };
+    info.addTo(map);
+
+    // ─── Color scale ───────────────────────────────────────────────────────────
+    function getColor(d) {
+        if (!d && d !== 0) return '#cccccc';
+        return d > 300000 ? '#67000d' :
+               d > 200000 ? '#a50f15' :
+               d > 150000 ? '#cb181d' :
+               d > 100000 ? '#ef3b2c' :
+               d > 50000  ? '#fb6a4a' :
+               d > 20000  ? '#fc9272' :
+               d > 5000   ? '#fcbba1' :
+                            '#fee5d9';
+    }
+
+    function style(feature) {
+        return {
+            fillColor: getColor(feature.properties.Total_Crimes),
+            weight: 1.5,
+            opacity: 1,
+            color: '#ffffff',
+            dashArray: '',
+            fillOpacity: 0.8
+        };
+    }
+
+    // ─── Interaction ───────────────────────────────────────────────────────────
+    let geojson;
+
+    function highlightFeature(e) {
+        const layer = e.target;
+        layer.setStyle({ weight: 3, color: '#333', fillOpacity: 0.9 });
+        layer.bringToFront();
+        info.update(layer.feature.properties);
+    }
+
+    function resetHighlight(e) {
+        geojson.resetStyle(e.target);
+        info.update();
+    }
+
+    function onEachFeature(feature, layer) {
+        layer.on({ mouseover: highlightFeature, mouseout: resetHighlight });
+    }
+
+    // ─── Legend ────────────────────────────────────────────────────────────────
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function () {
+        const div = L.DomUtil.create('div', 'legend');
+        div.innerHTML = '<h4>Total IPC Crimes</h4>';
+        const grades = [0, 5000, 20000, 50000, 100000, 150000, 200000, 300000];
+        const labels = ['< 5,000', '5K – 20K', '20K – 50K', '50K – 1L', '1L – 1.5L', '1.5L – 2L', '2L – 3L', '> 3L'];
+        grades.forEach((g, i) => {
+            div.innerHTML += `
+                <div class="legend-item">
+                    <div class="legend-color" style="background:${getColor(g + 1)}"></div>
+                    ${labels[i]}
+                </div>`;
+        });
+        div.innerHTML += `<div class="legend-item"><div class="legend-color" style="background:#ccc"></div>No data</div>`;
+        return div;
+    };
+    legend.addTo(map);
+
+    // ─── Load GeoJSON and merge crime data ────────────────────────────────────
+    fetch('INDIA_STATES.geojson')
+        .then(r => r.json())
+        .then(data => {
+            // Merge crime data into GeoJSON properties
+            data.features.forEach(feature => {
+                const geoName = feature.properties.STNAME || "Unknown";   // ← FIXED: was ST_NM
+                const stats = lookupState(geoName);
+
+                if (stats) {
+                    feature.properties.displayName    = stats.State;
+                    feature.properties.Total_Crimes   = stats.Total_Crimes;
+                    feature.properties.Murder         = stats.Murder;
+                    feature.properties.Kidnapping     = stats.Kidnapping;
+                    feature.properties.Rape           = stats.Rape;
+                    feature.properties.Theft          = stats.Theft;
+                } else {
+                    // No data found — show grey, log for debugging
+                    feature.properties.displayName    = geoName;
+                    feature.properties.Total_Crimes   = null;
+                    console.warn("No match for GeoJSON state:", geoName);
+                }
+            });
+
+            geojson = L.geoJson(data, {
+                style: style,
+                onEachFeature: onEachFeature
+            }).addTo(map);
+        })
+        .catch(err => {
+            console.error("Failed to load GeoJSON:", err);
+            alert("Could not load INDIA_STATES.geojson. Make sure it is in the same folder as this HTML file and you are running a local server (not opening the file directly).");
+        });
+</script>
+</body>
+</html>
